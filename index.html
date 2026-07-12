@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Operation Beachhead — 2.5D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-stencil">OPERATION BEACHHEAD</span>
+    <span class="brand-sub">2.5D REMAKE · EST. 1983</span>
+  </div>
+  <div class="hud" id="hud">
+    <div class="hud-item"><span class="hud-label">Score</span><span class="hud-value" id="hudScore">000000</span></div>
+    <div class="hud-item"><span class="hud-label">High</span><span class="hud-value" id="hudHi">000000</span></div>
+    <div class="hud-item"><span class="hud-label">Stage</span><span class="hud-value" id="hudStage">—</span></div>
+    <div class="hud-item hud-fleet" id="hudFleetWrap"><span class="hud-label">Fleet</span>
+      <span class="fleetbar"><span class="fleetbar-fill" id="hudFleet"></span></span>
+    </div>
+    <div class="hud-item" id="hudTanksWrap" hidden><span class="hud-label">Tanks</span><span class="hud-value hud-tanks" id="hudTanks">▮▮▮</span></div>
+  </div>
+  <button class="sound-btn" id="soundBtn" aria-pressed="false" title="Toggle sound">SND ON</button>
+</header>
+
+<main class="stage-wrap">
+  <div class="frame">
+    <canvas id="game" width="960" height="600" aria-label="Operation Beachhead game screen"></canvas>
+    <div class="scanlines" aria-hidden="true"></div>
+
+    <!-- Main menu overlay -->
+    <div class="overlay" id="menuOverlay">
+      <div class="dossier">
+        <div class="dossier-stamp">CLASSIFIED</div>
+        <p class="dossier-eyebrow">SUPREME COMMAND · DIRECTIVE 64</p>
+        <h1 class="dossier-title">BEACHHEAD</h1>
+        <p class="dossier-lede">The dictator's fortress commands the strait. Break the air cover, sink the blockade fleet, push armour up the beach, and silence the guns of Kuhn‑Lin.</p>
+        <div class="dossier-actions">
+          <button class="btn btn-primary" id="startBtn">Commence operation</button>
+          <button class="btn" id="controlsBtn">Field manual</button>
+        </div>
+        <p class="dossier-foot" id="menuHi">Campaign record: 000000</p>
+      </div>
+    </div>
+
+    <!-- Generic modal (briefings, game over, victory, pause, manual) -->
+    <div class="overlay" id="modalOverlay" hidden>
+      <div class="dossier dossier-modal">
+        <div class="dossier-stamp" id="modalStamp">BRIEFING</div>
+        <p class="dossier-eyebrow" id="modalEyebrow">MISSION BRIEFING</p>
+        <h2 class="dossier-title dossier-title-sm" id="modalTitle">Stage</h2>
+        <div class="dossier-body" id="modalBody"></div>
+        <div class="dossier-actions" id="modalActions"></div>
+      </div>
+    </div>
+  </div>
+  <p class="deck-note">Arrow keys / WASD to move · Space or click to fire · P to pause</p>
+</main>
+
+<script src="js/game.js"></script>
+</body>
+</html>

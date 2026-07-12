@@ -1,0 +1,281 @@
+/* ============================================================
+   OPERATION BEACHHEAD — war-room shell
+   Palette: naval night / gunmetal steel / landing sand /
+            signal orange / phosphor amber.  No purple.
+   ============================================================ */
+
+:root{
+  --night:   #0A141E;
+  --steel:   #16273A;
+  --panel:   #101E2E;
+  --line:    #2C4258;
+  --sand:    #D8C793;
+  --khaki:   #8B845E;
+  --signal:  #E4572E;
+  --amber:   #FFC857;
+  --paper:   #EDE6D2;
+  --ink:     #0B1520;
+  --font-display: "Saira Stencil One", "Arial Black", sans-serif;
+  --font-mono: "IBM Plex Mono", "Consolas", monospace;
+}
+
+*{ margin:0; padding:0; box-sizing:border-box; }
+
+html,body{ height:100%; }
+
+body{
+  background:
+    radial-gradient(1200px 600px at 50% -10%, #14283C 0%, transparent 60%),
+    var(--night);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  display:flex;
+  flex-direction:column;
+  min-height:100vh;
+}
+
+/* ---------- top bar ---------- */
+.topbar{
+  display:flex;
+  align-items:center;
+  gap:24px;
+  padding:12px 22px;
+  border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg, #14283C 0%, var(--panel) 100%);
+}
+
+.brand{ display:flex; flex-direction:column; line-height:1.1; min-width:230px; }
+.brand-stencil{
+  font-family:var(--font-display);
+  font-size:1.35rem;
+  letter-spacing:.06em;
+  color:var(--sand);
+}
+.brand-sub{
+  font-size:.62rem;
+  letter-spacing:.32em;
+  color:var(--khaki);
+}
+
+.hud{
+  display:flex;
+  gap:26px;
+  align-items:center;
+  flex:1;
+  justify-content:center;
+  flex-wrap:wrap;
+}
+.hud-item{ display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+.hud-label{
+  font-size:.58rem;
+  letter-spacing:.28em;
+  text-transform:uppercase;
+  color:var(--khaki);
+}
+.hud-value{
+  font-size:1.02rem;
+  font-weight:700;
+  color:var(--amber);
+  font-variant-numeric:tabular-nums;
+}
+.hud-tanks{ color:var(--sand); letter-spacing:.18em; }
+
+.fleetbar{
+  width:130px; height:12px;
+  border:1px solid var(--line);
+  background:var(--ink);
+  display:inline-block;
+  position:relative;
+}
+.fleetbar-fill{
+  position:absolute; inset:2px auto 2px 2px;
+  width:100%;
+  max-width:calc(100% - 4px);
+  background:linear-gradient(90deg, var(--signal), var(--amber));
+  transition:width .25s ease;
+}
+
+.sound-btn{
+  font-family:var(--font-mono);
+  font-size:.7rem;
+  font-weight:700;
+  letter-spacing:.14em;
+  color:var(--sand);
+  background:transparent;
+  border:1px solid var(--line);
+  padding:8px 14px;
+  cursor:pointer;
+}
+.sound-btn:hover{ border-color:var(--sand); }
+.sound-btn[aria-pressed="true"]{ color:var(--khaki); text-decoration:line-through; }
+
+/* ---------- stage / canvas ---------- */
+.stage-wrap{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:18px 14px 10px;
+  gap:10px;
+}
+
+.frame{
+  position:relative;
+  width:min(96vw, calc((100vh - 150px) * 1.6), 1100px);
+  aspect-ratio:16/10;
+  border:1px solid var(--line);
+  outline:6px solid var(--panel);
+  box-shadow:0 24px 60px rgba(0,0,0,.55);
+  background:var(--ink);
+}
+
+canvas#game{
+  position:absolute; inset:0;
+  width:100%; height:100%;
+  display:block;
+  image-rendering:pixelated;
+}
+
+.scanlines{
+  position:absolute; inset:0;
+  pointer-events:none;
+  background:repeating-linear-gradient(
+    to bottom,
+    rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px,
+    rgba(0,0,0,.10) 3px
+  );
+  mix-blend-mode:multiply;
+}
+
+.deck-note{
+  font-size:.66rem;
+  letter-spacing:.22em;
+  text-transform:uppercase;
+  color:var(--khaki);
+}
+
+/* ---------- overlays & dossier modals ---------- */
+.overlay{
+  position:absolute; inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:rgba(6,12,19,.72);
+  backdrop-filter:blur(2px);
+  z-index:5;
+}
+.overlay[hidden]{ display:none; }
+
+.dossier{
+  position:relative;
+  width:min(560px, 88%);
+  background:linear-gradient(180deg, #F0EAD8 0%, #E4DCC4 100%);
+  color:var(--ink);
+  padding:34px 38px 30px;
+  border:1px solid #B8AE8E;
+  box-shadow:0 18px 50px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.4);
+}
+.dossier::before{
+  content:"";
+  position:absolute; inset:8px;
+  border:1px dashed rgba(11,21,32,.28);
+  pointer-events:none;
+}
+
+.dossier-stamp{
+  position:absolute;
+  top:18px; right:20px;
+  font-family:var(--font-display);
+  font-size:.85rem;
+  letter-spacing:.18em;
+  color:var(--signal);
+  border:2px solid var(--signal);
+  padding:3px 10px;
+  transform:rotate(6deg);
+  opacity:.85;
+}
+
+.dossier-eyebrow{
+  font-size:.6rem;
+  letter-spacing:.34em;
+  color:#6C6448;
+  margin-bottom:10px;
+}
+
+.dossier-title{
+  font-family:var(--font-display);
+  font-size:3rem;
+  line-height:1;
+  letter-spacing:.04em;
+  color:var(--ink);
+  margin-bottom:14px;
+}
+.dossier-title-sm{ font-size:1.9rem; }
+
+.dossier-lede, .dossier-body{
+  font-size:.85rem;
+  line-height:1.65;
+  margin-bottom:20px;
+}
+
+.dossier-body .brief-stats{
+  margin-top:12px;
+  padding-top:10px;
+  border-top:1px solid rgba(11,21,32,.2);
+  font-size:.78rem;
+}
+.dossier-body .brief-controls{
+  margin-top:12px;
+  font-size:.74rem;
+  color:#4E4934;
+}
+.dossier-body .brief-controls b{ color:var(--ink); }
+
+.dossier-actions{ display:flex; gap:12px; flex-wrap:wrap; }
+
+.btn{
+  font-family:var(--font-mono);
+  font-size:.78rem;
+  font-weight:700;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  padding:12px 22px;
+  border:1px solid var(--ink);
+  background:transparent;
+  color:var(--ink);
+  cursor:pointer;
+  transition:background .12s ease, color .12s ease, transform .06s ease;
+}
+.btn:hover{ background:rgba(11,21,32,.08); }
+.btn:active{ transform:translateY(1px); }
+.btn:focus-visible{ outline:3px solid var(--signal); outline-offset:2px; }
+
+.btn-primary{
+  background:var(--signal);
+  border-color:var(--signal);
+  color:#FFF6E8;
+}
+.btn-primary:hover{ background:#C9481F; }
+
+.dossier-foot{
+  margin-top:18px;
+  font-size:.68rem;
+  letter-spacing:.2em;
+  color:#6C6448;
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 760px){
+  .topbar{ gap:12px; padding:10px 12px; }
+  .brand{ min-width:0; }
+  .brand-stencil{ font-size:1rem; }
+  .hud{ gap:14px; }
+  .fleetbar{ width:80px; }
+  .dossier{ padding:24px 20px; }
+  .dossier-title{ font-size:2.1rem; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  *{ transition:none !important; animation:none !important; }
+}
