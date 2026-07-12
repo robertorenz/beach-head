@@ -281,7 +281,257 @@ function moveCross(dt, minY, maxY) {
 }
 
 /* ------------------------------------------------------------
-   STAGE 1 — AIR RAID (anti-aircraft battery)
+   STAGE 1 — THE PASSAGE (hidden channel, mines & submarines)
+   ------------------------------------------------------------ */
+function ThePassage() {
+  const HZN = 225;
+  const GOAL = 2600;
+  const st = {
+    t: 0, dist: 0, speed: 160, px: 0, cool: 0,
+    obstacles: [], shells: [], torps: [],
+    spawnT: 0.6, invuln: 2, done: false
+  };
+
+  const obScreen = o => {
+    const s = proj(o.z);
+    return { s, sx: W / 2 + o.x * s, sy: HZN + 168 * s };
+  };
+
+  function hitShip(dmg) {
+    st.invuln = 2.2;
+    boom(W / 2 + st.px, H - 80, 32, ['#FFC857', '#E4572E', '#9FB4C4', '#FFF1D0']);
+    Sfx.bigBoom();
+    G.shake = Math.max(G.shake, 14);
+    G.flash = 0.6;
+    damageFleet(dmg);
+  }
+
+  st.update = dt => {
+    st.t += dt;
+    st.cool -= dt;
+    st.invuln = Math.max(0, st.invuln - dt);
+
+    if (Input.left()) st.px -= 300 * dt;
+    if (Input.right()) st.px += 300 * dt;
+    st.px = clamp(st.px, -260, 260);
+    st.speed = clamp(st.speed + (Input.up() ? 80 : Input.down() ? -110 : 0) * dt, 110, 240);
+    st.dist += st.speed * dt;
+
+    st.spawnT -= dt;
+    if (st.spawnT <= 0 && st.dist < GOAL - 500) {
+      st.spawnT = rand(0.55, 1.05);
+      const roll = Math.random();
+      st.obstacles.push({
+        type: roll < 0.58 ? 'mine' : 'scope',
+        x: rand(-260, 260), z: 1900,
+        drift: rand(-26, 26), fired: false, fireZ: rand(500, 1400)
+      });
+    }
+
+    for (const o of st.obstacles) {
+      o.z -= st.speed * dt;
+      if (o.type === 'mine') o.x = clamp(o.x + o.drift * dt, -280, 280);
+      if (o.type === 'scope' && !o.fired && o.z < o.fireZ && o.z > 250) {
+        o.fired = true;
+        Sfx.clank();
+        st.torps.push({ x: o.x, z: o.z, dx: (st.px - o.x) / (o.z / (st.speed + 260)) });
+      }
+      if (o.z <= 10) {
+        if (Math.abs(o.x - st.px) < 55 && st.invuln <= 0) hitShip(o.type === 'mine' ? 20 : 10);
+        o.gone = true;
+      }
+    }
+
+    for (const tp of st.torps) {
+      tp.z -= (st.speed + 260) * dt;
+      tp.x += tp.dx * dt;
+      if (tp.z <= 10) {
+        if (Math.abs(tp.x - st.px) < 48 && st.invuln <= 0) hitShip(15);
+        tp.gone = true;
+      }
+    }
+
+    if (Input.fireHeld() && st.cool <= 0) {
+      st.cool = 0.5;
+      Sfx.cannon();
+      st.shells.push({ x: st.px, z: 40 });
+    }
+    for (const s of st.shells) {
+      s.z += (st.speed + 700) * dt;
+      for (const o of st.obstacles) {
+        if (!o.gone && Math.abs(o.z - s.z) < 70 && Math.abs(o.x - s.x) < 50) {
+          o.gone = true; s.gone = true;
+          const p = obScreen(o);
+          boom(p.sx, p.sy, 18 * Math.max(0.5, p.s * 2), o.type === 'mine'
+            ? undefined : ['#9FB4C4', '#D8E4EC', '#5E7E96', '#FFC857']);
+          Sfx.boom();
+          addScore(o.type === 'scope' ? 150 : 50, p.sx, p.sy - 24);
+          break;
+        }
+      }
+      if (!s.gone) {
+        for (const tp of st.torps) {
+          if (!tp.gone && Math.abs(tp.z - s.z) < 70 && Math.abs(tp.x - s.x) < 45) {
+            tp.gone = true; s.gone = true;
+            const sc = proj(tp.z);
+            boom(W / 2 + tp.x * sc, HZN + 168 * sc, 14, ['#9FB4C4', '#D8E4EC', '#FFF1D0']);
+            Sfx.boom();
+            addScore(75, W / 2 + tp.x * sc, HZN + 168 * sc - 20);
+            break;
+          }
+        }
+      }
+      if (s.z > 2000) s.gone = true;
+    }
+
+    st.obstacles = st.obstacles.filter(o => !o.gone);
+    st.torps = st.torps.filter(t => !t.gone);
+    st.shells = st.shells.filter(s => !s.gone);
+
+    if (st.dist >= GOAL && !st.done) {
+      st.done = true;
+      stageClear('The convoy is through the passage');
+    }
+  };
+
+  st.draw = ctx => {
+    skyGradient(ctx, HZN, '#20405C', '#7E9BB0');
+
+    // channel water with perspective wave bands scrolling by distance
+    const g = ctx.createLinearGradient(0, HZN, 0, H);
+    g.addColorStop(0, '#1B3A52');
+    g.addColorStop(1, '#0E2234');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, HZN, W, H - HZN);
+    for (let i = 0; i < 24; i++) {
+      const worldZ = ((i * 100) - (st.dist % 100));
+      if (worldZ < 0) continue;
+      const s = proj(worldZ);
+      const y = HZN + 168 * s;
+      ctx.fillStyle = Math.floor((st.dist + worldZ) / 100) % 2 === 0
+        ? 'rgba(159,180,196,0.10)' : 'rgba(14,34,52,0.22)';
+      ctx.fillRect(0, y, W, Math.max(1, 7 * s * 3));
+    }
+
+    // headland cliffs converging on the vanishing point
+    ctx.fillStyle = '#232A31';
+    ctx.beginPath();
+    ctx.moveTo(0, H); ctx.lineTo(96, H); ctx.lineTo(W / 2 - 56, HZN); ctx.lineTo(0, HZN - 52);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(W, H); ctx.lineTo(W - 96, H); ctx.lineTo(W / 2 + 56, HZN); ctx.lineTo(W, HZN - 52);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#2E363E';                                     // ridge highlights
+    ctx.beginPath();
+    ctx.moveTo(0, HZN - 52); ctx.lineTo(W / 2 - 56, HZN); ctx.lineTo(W / 2 - 120, HZN + 26); ctx.lineTo(0, HZN - 20);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(W, HZN - 52); ctx.lineTo(W / 2 + 56, HZN); ctx.lineTo(W / 2 + 120, HZN + 26); ctx.lineTo(W, HZN - 20);
+    ctx.closePath(); ctx.fill();
+
+    // obstacles far-to-near
+    [...st.obstacles].sort((a, b) => b.z - a.z).forEach(o => {
+      const p = obScreen(o);
+      const bob = Math.sin(st.t * 2.4 + o.x) * 3 * p.s;
+      if (o.type === 'mine') {
+        const r = 13 * p.s * 2;
+        ctx.fillStyle = '#1B222A';
+        ctx.beginPath(); ctx.arc(p.sx, p.sy + bob, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#E4572E';
+        for (let a = 0; a < 6; a++) {
+          const ang = a / 6 * Math.PI * 2 + st.t * 0.8;
+          ctx.fillRect(p.sx + Math.cos(ang) * (r + 3) - 2, p.sy + bob + Math.sin(ang) * (r + 3) - 2, 4, 4);
+        }
+        ctx.strokeStyle = 'rgba(216,228,236,0.35)';                // waterline ring
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(p.sx, p.sy + bob + r * 0.5, r * 1.5, r * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        const hgt = 30 * p.s * 2;
+        ctx.strokeStyle = 'rgba(216,228,236,0.5)';                 // periscope wake
+        ctx.lineWidth = Math.max(1, 3 * p.s);
+        ctx.beginPath();
+        ctx.moveTo(p.sx - 22 * p.s * 2, p.sy + 8 * p.s);
+        ctx.lineTo(p.sx, p.sy);
+        ctx.lineTo(p.sx + 22 * p.s * 2, p.sy + 8 * p.s);
+        ctx.stroke();
+        ctx.fillStyle = '#22282E';
+        ctx.fillRect(p.sx - 3 * p.s * 2, p.sy - hgt, 6 * p.s * 2, hgt);
+        ctx.fillRect(p.sx - 3 * p.s * 2, p.sy - hgt, 14 * p.s * 2, 7 * p.s * 2);
+        if (o.fired) {                                             // scope glint after firing
+          ctx.fillStyle = '#E4572E';
+          ctx.fillRect(p.sx + 8 * p.s * 2, p.sy - hgt + 1.5 * p.s * 2, 4 * p.s * 2, 4 * p.s * 2);
+        }
+      }
+    });
+
+    // torpedoes: foam streak running at the ship
+    for (const tp of st.torps) {
+      const s = proj(tp.z);
+      const sx = W / 2 + tp.x * s, sy = HZN + 168 * s;
+      ctx.strokeStyle = 'rgba(237,230,210,0.85)';
+      ctx.lineWidth = Math.max(1.5, 4 * s);
+      ctx.beginPath();
+      ctx.moveTo(sx - tp.dx * 0.06 * s, sy - 26 * s);
+      ctx.lineTo(sx, sy);
+      ctx.stroke();
+      ctx.fillStyle = '#FFF1D0';
+      ctx.beginPath(); ctx.arc(sx, sy, Math.max(2, 4.5 * s), 0, Math.PI * 2); ctx.fill();
+    }
+
+    // deck-gun shells
+    ctx.fillStyle = '#FFC857';
+    for (const s of st.shells) {
+      const sc = proj(s.z);
+      ctx.beginPath();
+      ctx.arc(W / 2 + s.x * sc, HZN + 168 * sc - 14 * sc, Math.max(1.6, 5 * sc), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // player ship, seen from astern
+    if (st.invuln <= 0 || Math.floor(st.t * 10) % 2 === 0) {
+      const sx = W / 2 + st.px, sy = H - 58;
+      const tilt = clamp((Input.left() ? -1 : 0) + (Input.right() ? 1 : 0), -1, 1) * 0.06;
+      ctx.strokeStyle = 'rgba(216,228,236,0.4)';                   // wake
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sx - 64, H); ctx.lineTo(sx - 34, sy + 16);
+      ctx.moveTo(sx + 64, H); ctx.lineTo(sx + 34, sy + 16);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(tilt);
+      ctx.fillStyle = '#3A424A';                                   // hull (stern)
+      ctx.beginPath();
+      ctx.moveTo(-56, 16); ctx.lineTo(56, 16); ctx.lineTo(44, -14); ctx.lineTo(-44, -14);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#4A525C';
+      ctx.fillRect(-30, -40, 60, 28);                              // superstructure
+      ctx.fillStyle = '#2A323A';
+      ctx.fillRect(-8, -64, 16, 24);                               // funnel
+      ctx.fillStyle = '#5E6E76';
+      ctx.fillRect(-2, -84, 4, 22);                                // mast
+      ctx.fillStyle = '#E4572E';
+      ctx.fillRect(-30, -38, 60, 4);                               // bridge stripe
+      ctx.restore();
+    }
+
+    // progress strip
+    const prog = clamp(st.dist / GOAL, 0, 1);
+    ctx.fillStyle = 'rgba(11,21,32,0.65)';
+    ctx.fillRect(W / 2 - 180, 18, 360, 14);
+    ctx.fillStyle = '#FFC857';
+    ctx.fillRect(W / 2 - 178, 20, 356 * prog, 10);
+    ctx.strokeStyle = '#2C4258';
+    ctx.strokeRect(W / 2 - 180.5, 17.5, 361, 15);
+
+    hudLine(ctx, `PASSAGE ${Math.floor(prog * 100)}% · SPEED ${Math.floor(st.speed / 6)} KN`);
+  };
+
+  return st;
+}
+
+/* ------------------------------------------------------------
+   STAGE 2 — AIR RAID (anti-aircraft battery)
    ------------------------------------------------------------ */
 function AirRaid() {
   const HZN = 250;
@@ -402,7 +652,7 @@ function AirRaid() {
 }
 
 /* ------------------------------------------------------------
-   STAGE 2 — NAVAL DUEL (main battery vs the blockade line)
+   STAGE 3 — NAVAL DUEL (main battery vs the blockade line)
    ------------------------------------------------------------ */
 function NavalDuel() {
   const HZN = 240;
@@ -562,7 +812,7 @@ function NavalDuel() {
 }
 
 /* ------------------------------------------------------------
-   STAGE 3 — BEACH RUN (pseudo-3D tank drive)
+   STAGE 4 — BEACH RUN (pseudo-3D tank drive)
    ------------------------------------------------------------ */
 function BeachRun() {
   const HZN = 215;
@@ -760,7 +1010,7 @@ function BeachRun() {
 }
 
 /* ------------------------------------------------------------
-   STAGE 4 — THE FORTRESS (timed gun-port duel)
+   STAGE 5 — THE FORTRESS (timed gun-port duel)
    ------------------------------------------------------------ */
 function Fortress() {
   const WALL_Y = 300;
@@ -977,6 +1227,11 @@ function Fortress() {
    ------------------------------------------------------------ */
 const STAGES = [
   {
+    name: 'THE PASSAGE', make: ThePassage, lives: 'fleet',
+    brief: 'The chart shows a hidden passage through the headlands — mined, and patrolled by enemy submarines. Thread the convoy through: steer around the drifting mines, shell what you cannot avoid, and watch for periscopes. A white wake means a torpedo is running.',
+    controls: '<b>← →</b> steer · <b>↑ ↓</b> speed · <b>Space / click</b> deck gun'
+  },
+  {
     name: 'AIR RAID', make: AirRaid, lives: 'fleet',
     brief: 'Enemy dive-bombers are inbound over the task force. Man the anti-aircraft battery and splash every raider before it completes its run — each plane that gets through hurts the fleet.',
     controls: '<b>Mouse / arrows</b> aim the reticle · <b>Click / Space</b> fire'
@@ -1026,7 +1281,7 @@ const soundBtn = $('soundBtn');
 function updateHUD() {
   hudScore.textContent = pad6(G.score);
   hudHi.textContent = pad6(G.hi);
-  hudStage.textContent = G.stage ? `${G.stageIdx + 1}/4 ${STAGES[G.stageIdx].name}` : '—';
+  hudStage.textContent = G.stage ? `${G.stageIdx + 1}/${STAGES.length} ${STAGES[G.stageIdx].name}` : '—';
   const mode = G.stage ? STAGES[G.stageIdx].lives : 'fleet';
   hudFleetWrap.hidden = mode !== 'fleet';
   hudTanksWrap.hidden = mode !== 'tanks';
@@ -1085,7 +1340,7 @@ function showBriefing(idx) {
   const s = STAGES[idx];
   showModal({
     stamp: 'BRIEFING',
-    eyebrow: `MISSION BRIEFING · STAGE ${idx + 1} OF 4`,
+    eyebrow: `MISSION BRIEFING · STAGE ${idx + 1} OF ${STAGES.length}`,
     title: s.name,
     bodyHTML: `<p>${s.brief}</p>
       <p class="brief-controls">${s.controls}</p>
