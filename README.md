@@ -4,7 +4,9 @@ A 2.5D browser remake of **Beach-Head** (Access Software, Commodore 64, 1983), b
 
 ## Play
 
-Open `index.html` in any modern browser. That's it.
+**Play it online: https://robertorenz.github.io/beach-head/**
+
+Or open `index.html` locally in any modern browser. No build step required.
 
 ## The campaign — four stages
 
